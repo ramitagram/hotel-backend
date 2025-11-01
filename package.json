@@ -7,7 +7,9 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon index.js",
-    "db:init": "node scripts/initRooms.js"
+    "db:init": "node scripts/initRooms.js",
+    "db:init:operators": "node scripts/initOperators.js",
+    "db:init:reservations": "node scripts/initReservations.js"
   },
   "keywords": [],
   "author": "",
