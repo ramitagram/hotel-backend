@@ -1,0 +1,4 @@
+# Archivo de secretos
+.env
+# Carpeta de paquetes (se reinstala con npm install)
+node_modules
