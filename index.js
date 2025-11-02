@@ -1,21 +1,54 @@
-import dotenv from 'dotenv'; // Dotenv nos permite leer nuestro archivo .env
-import express from 'express'; // Express es el framework para construir el servidor
+import dotenv from 'dotenv';
+import express from 'express';
+import { query } from './db.js';
+import { nestRoomData } from './utils.js';
 
-//Configuración inicial
-dotenv.config(); // Lee el archivo .env y carga las variables (DATABASE_URL)
+dotenv.config();
+const app = express();
+const PORT = process.env.PORT || 4000;
 
-const app = express(); // Creamos la aplicación Express
-const PORT = process.env.PORT || 4000; // Define un puerto. Usará el del .env o 4000 por defecto.
+app.get('/api/rooms', async (req, res) => {
+    try {
+    // Usamos 'LEFT JOIN' por si una habitación no tiene imágenes, tarifas o servicios.
+    // Usamos alias (r, i, t, s) para que sea más legible.
+    const sqlQuery = `
+        SELECT
+        r.*,
+        i.url AS image_url,
+        t.tariff_id, t.name AS tariff_name, t.price AS tariff_price, t.benefits AS tariff_benefits,
+        s.id AS service_id, s.name AS service_name, s.icon AS service_icon
+        FROM rooms r
+        LEFT JOIN images i ON r.room_id = i.room_id
+        LEFT JOIN tariffs t ON r.room_id = t.room_id
+        LEFT JOIN room_services rs ON r.room_id = rs.room_id
+        LEFT JOIN services s ON rs.service_id = s.id
+        ORDER BY r.room_id; -- Importante ordenar para que la función 'nest' funcione bien`;
 
-// 3. Nuestra primera ruta (Endpoint)
-// Esto le dice al servidor: "Cuando alguien visite la ruta raíz ('/')...
-// ...responde con un simple texto."
-app.get('/', (req, res) => {
-    res.send('¡El servidor del Hotel Hilton está funcionando!');
+    const result = await query(sqlQuery);
+
+    // 3. Usamos nuestra función "ayudante" para re-ensamblar los datos
+    const nestedRooms = nestRoomData(result.rows);
+
+    // 4. Enviamos el JSON anidado que el frontend espera
+    res.status(200).json(nestedRooms);
+
+    } catch (err) {
+        console.error('Error al obtener habitaciones:', err);
+        res.status(500).json({ error: 'Error interno del servidor al obtener habitaciones' });
+    }
 });
 
-// 4. Poner el servidor a "escuchar"
-// Esto enciende el servidor y lo deja esperando peticiones en el puerto que definimos.
+// --- Ruta de prueba (la dejamos por ahora) ---
+app.get('/', async (req, res) => {
+    try {
+        const result = await query('SELECT NOW()');
+        res.send(`¡Conexión a Neon exitosa! La hora del servidor de BD es: ${result.rows[0].now}`);
+    } catch (err) {
+        console.error('Error al conectar a la BD:', err);
+        res.status(500).send('Error al conectar con la base de datos');
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`Servidor corriendo exitosamente en el puerto ${PORT}`);
 });
